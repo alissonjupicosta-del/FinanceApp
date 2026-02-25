@@ -1,5 +1,9 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.core.database import engine, Base
+
+# Cria as tabelas no banco de dados se elas não existirem
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
     title="Controle Financeiro Pessoal API",
