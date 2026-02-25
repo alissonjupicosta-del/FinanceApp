@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Perfil - Finance App</title>
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+
+<body>
+    <div id="notificationArea"></div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-logo">FinanceApp</div>
+            <a href="dashboard.html" class="nav-link">Dashboard</a>
+            <a href="expenses.html" class="nav-link">Despesas</a>
+            <a href="profile.html" class="nav-link active">Perfil & Contas</a>
+            <div style="flex:1"></div>
+            <a href="#" class="nav-link" id="logoutBtn" style="color: var(--danger-color)">Sair</a>
+        </div>
+
+        <div class="main-content">
+            <div class="header">
+                <div>
+                    <h1>Perfil & Configurações</h1>
+                    <p>Configure como deseja controlar as finanças.</p>
+                </div>
+            </div>
+
+            <div class="grid-3">
+                <!-- Modo do Sistema -->
+                <div class="glass-card">
+                    <h3>Modo de Uso</h3>
+                    <form id="profileForm" style="margin-top:16px;">
+                        <div class="input-group">
+                            <label>Modo</label>
+                            <select id="profMode" required>
+                                <option value="individual">Individual</option>
+                                <option value="casal">Casal</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>Seu Nome (Pessoa A)</label>
+                            <input type="text" id="profPersonA" required>
+                        </div>
+                        <div class="input-group" id="groupPersonB" style="display:none">
+                            <label>Nome Parceiro(a) (Pessoa B)</label>
+                            <input type="text" id="profPersonB">
+                        </div>
+                        <button type="submit" class="btn">Salvar Perfil</button>
+                    </form>
+                </div>
+
+                <!-- Salários -->
+                <div class="glass-card">
+                    <h3>Receita Mensal (Salários)</h3>
+                    <ul id="salariesList"
+                        style="margin: 16px 0; list-style:none; display:flex; flex-direction:column; gap:8px;"></ul>
+                    <hr style="border:1px solid rgba(255,255,255,0.05); margin:16px 0;">
+                    <form id="salaryForm">
+                        <div class="grid-3" style="gap:12px; margin-bottom:0">
+                            <div class="input-group">
+                                <label>Pessoa</label>
+                                <select id="salPerson" required>
+                                    <option value="single">Única</option>
+                                    <option value="A">Pessoa A</option>
+                                    <option value="B">Pessoa B</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
+                                <label>Valor</label>
+                                <input type="number" step="0.01" id="salAmount" required>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label>Mês Inicial (YYYY-MM)</label>
+                            <input type="month" id="salMonth" required>
+                        </div>
+                        <button type="submit" class="btn secondary">Adicionar Salário</button>
+                    </form>
+                </div>
+
+                <!-- Formas de Pagamento -->
+                <div class="glass-card">
+                    <h3>Formas de Pagamento</h3>
+                    <ul id="pmsList"
+                        style="margin: 16px 0; list-style:none; display:flex; flex-direction:column; gap:8px;"></ul>
+                    <hr style="border:1px solid rgba(255,255,255,0.05); margin:16px 0;">
+                    <form id="pmForm">
+                        <div class="input-group">
+                            <label>Nome (Ex: Nubank, Itaú)</label>
+                            <input type="text" id="pmName" required>
+                        </div>
+                        <div class="input-group">
+                            <label>Tipo</label>
+                            <select id="pmType" required>
+                                <option value="cash">Dinheiro</option>
+                                <option value="pix">Pix</option>
+                                <option value="debit">Débito</option>
+                                <option value="credit_card">Cartão de Crédito</option>
+                                <option value="boleto">Boleto</option>
+                            </select>
+                        </div>
+                        <div class="grid-3" style="gap:12px; margin-bottom:0;" id="creditCardGroup">
+                            <div class="input-group">
+                                <label>Vencimento (Dia)</label>
+                                <input type="number" id="pmDue" min="1" max="31">
+                            </div>
+                            <div class="input-group">
+                                <label>Fechamento (Dia)</label>
+                                <input type="number" id="pmClosing" min="1" max="31">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn secondary">Adicionar Forma</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!Auth.isAuthenticated()) window.location.href = 'index.html';
+            document.getElementById('logoutBtn').addEventListener('click', () => Auth.logout());
+
+            // 1. Profile Logic
+            const profMode = document.getElementById('profMode');
+            const grpB = document.getElementById('groupPersonB');
+            profMode.addEventListener('change', (e) => {
+                grpB.style.display = e.target.value === 'casal' ? 'block' : 'none';
+            });
+
+            const loadProfile = async () => {
+                const p = await API.get('/profile');
+                if (!p) return;
+                profMode.value = p.mode;
+                document.getElementById('profPersonA').value = p.person_a_name;
+                document.getElementById('profPersonB').value = p.person_b_name || '';
+                profMode.dispatchEvent(new Event('change'));
+            };
+
+            document.getElementById('profileForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await API.put('/profile', {
+                    mode: profMode.value,
+                    person_a_name: document.getElementById('profPersonA').value,
+                    person_b_name: document.getElementById('profPersonB').value || null
+                });
+                UI.notify('Perfil atualizado!');
+            });
+
+            // 2. Salaries Logic
+            window.delSal = async (id) => {
+                if (confirm("Excluir salário?")) {
+                    await API.delete(`/salaries/${id}`);
+                    loadSalaries();
+                }
+            };
+            const loadSalaries = async () => {
+                const sals = await API.get('/salaries');
+                const ul = document.getElementById('salariesList');
+                ul.innerHTML = '';
+                sals.forEach(s => {
+                    ul.innerHTML += `<li style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.05); padding:8px 12px; border-radius:6px;">
+                        <span>${s.person} - ${UI.formatCurrency(s.amount)} <small>(${s.start_month})</small></span>
+                        <button style="background:none; border:none; color:var(--danger-color); cursor:pointer;" onclick="delSal(${s.id})">Del</button>
+                    </li>`;
+                });
+            };
+            document.getElementById('salaryForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await API.post('/salaries', {
+                    person: document.getElementById('salPerson').value,
+                    amount: parseFloat(document.getElementById('salAmount').value),
+                    start_month: document.getElementById('salMonth').value
+                });
+                UI.notify('Salário adicionado!');
+                e.target.reset();
+                loadSalaries();
+            });
+
+            // 3. Payment Methods
+            const pmType = document.getElementById('pmType');
+            const ccGroup = document.getElementById('creditCardGroup');
+            pmType.addEventListener('change', (e) => {
+                ccGroup.style.display = e.target.value === 'credit_card' ? 'grid' : 'none';
+            });
+            pmType.dispatchEvent(new Event('change'));
+
+            window.delPm = async (id) => {
+                if (confirm("Excluir Forma de pagamento?")) {
+                    await API.delete(`/payment-methods/${id}`);
+                    loadPMs();
+                }
+            };
+            const loadPMs = async () => {
+                const pms = await API.get('/payment-methods');
+                const ul = document.getElementById('pmsList');
+                ul.innerHTML = '';
+                pms.forEach(p => {
+                    const extra = p.type === 'credit_card' ? ` <small>(V: ${p.due_day} | F: ${p.closing_day})</small>` : '';
+                    ul.innerHTML += `<li style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.05); padding:8px 12px; border-radius:6px;">
+                        <span><strong>${p.name}</strong> <small>(${p.type})</small>${extra}</span>
+                        <button style="background:none; border:none; color:var(--danger-color); cursor:pointer;" onclick="delPm(${p.id})">Del</button>
+                    </li>`;
+                });
+            };
+            document.getElementById('pmForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await API.post('/payment-methods', {
+                    name: document.getElementById('pmName').value,
+                    type: pmType.value,
+                    due_day: pmType.value === 'credit_card' ? parseInt(document.getElementById('pmDue').value) : null,
+                    closing_day: pmType.value === 'credit_card' ? parseInt(document.getElementById('pmClosing').value) : null
+                });
+                UI.notify('Forma adicionada!');
+                e.target.reset();
+                pmType.dispatchEvent(new Event('change'));
+                loadPMs();
+            });
+
+            await loadProfile();
+            await loadSalaries();
+            await loadPMs();
+        });
+    </script>
+</body>
+
+</html>

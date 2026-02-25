@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Despesas - Finance App</title>
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+
+<body>
+    <div id="notificationArea"></div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-logo">FinanceApp</div>
+            <a href="dashboard.html" class="nav-link">Dashboard</a>
+            <a href="expenses.html" class="nav-link active">Despesas</a>
+            <a href="profile.html" class="nav-link">Perfil & Contas</a>
+            <div style="flex:1"></div>
+            <a href="#" class="nav-link" id="logoutBtn" style="color: var(--danger-color)">Sair</a>
+        </div>
+
+        <div class="main-content">
+            <div class="header">
+                <div>
+                    <h1>Despesas</h1>
+                    <p>Suas contas a pagar e pagas.</p>
+                </div>
+                <div style="display:flex; gap: 16px;">
+                    <input type="month" id="monthSelector" class="input-group" style="margin:0; height:45px;">
+                    <button class="btn" id="newExpenseBtn">+ Nova Despesa</button>
+                </div>
+            </div>
+
+            <div class="glass-card" style="margin-bottom:24px; display:flex; gap:16px;">
+                <select id="filterStatus" class="input-group" style="margin:0">
+                    <option value="">Todos Status</option>
+                    <option value="open">Abertas</option>
+                    <option value="paid">Pagas</option>
+                </select>
+                <select id="filterCategory" class="input-group" style="margin:0">
+                    <option value="">Todas Categorias</option>
+                    <option value="Casa">Casa</option>
+                    <option value="Mercado">Mercado</option>
+                    <option value="Lazer">Lazer</option>
+                    <option value="Saúde">Saúde</option>
+                    <option value="Outros">Outros</option>
+                </select>
+            </div>
+
+            <div class="glass-card" style="padding: 0; overflow:hidden;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Data</th>
+                            <th>Descrição</th>
+                            <th>Categoria</th>
+                            <th>Valor</th>
+                            <th>Status</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expensesTableBody">
+                        <!-- Injected via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Nova Despesa -->
+    <div class="modal-overlay" id="expenseModal">
+        <div class="glass-card modal-content">
+            <div class="modal-header">
+                <h3>Cadastrar Despesa</h3>
+                <button class="close-btn" id="closeModalBtn">&times;</button>
+            </div>
+            <form id="expenseForm">
+                <div class="input-group">
+                    <label>Título</label>
+                    <input type="text" id="expTitle" required>
+                </div>
+                <div class="grid-3" style="margin-bottom:0">
+                    <div class="input-group">
+                        <label>Valor (R$)</label>
+                        <input type="number" step="0.01" id="expAmount" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Data Compra</label>
+                        <input type="date" id="expDate" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Competência Início</label>
+                        <input type="month" id="expComp" required>
+                    </div>
+                </div>
+                <div class="grid-3" style="margin-bottom:0">
+                    <div class="input-group">
+                        <label>Categoria</label>
+                        <select id="expCategory" required>
+                            <option value="Casa">Casa</option>
+                            <option value="Mercado">Mercado</option>
+                            <option value="Lazer">Lazer</option>
+                            <option value="Saúde">Saúde</option>
+                            <option value="Transporte">Transporte</option>
+                            <option value="Outros">Outros</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Pessoa</label>
+                        <select id="expPerson" required>
+                            <option value="single">Única</option>
+                            <option value="A">Pessoa A</option>
+                            <option value="B">Pessoa B</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Parcelas (Mensal)</label>
+                        <input type="number" id="expInstallments" min="1" value="1" required>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Forma de Pagamento (Opcional pra vencimentos automáticos)</label>
+                    <select id="expPayMethod">
+                        <option value="">Nenhuma</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn" style="margin-top:20px;">Salvar Despesa</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="assets/js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!Auth.isAuthenticated()) window.location.href = 'index.html';
+            document.getElementById('logoutBtn').addEventListener('click', () => Auth.logout());
+
+            const today = new Date();
+            const currentMonthStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+            const monthSelector = document.getElementById('monthSelector');
+            monthSelector.value = currentMonthStr;
+
+            const tbody = document.getElementById('expensesTableBody');
+            const fStatus = document.getElementById('filterStatus');
+            const fCategory = document.getElementById('filterCategory');
+
+            const loadExpenses = async () => {
+                let url = `/expenses?month=${monthSelector.value}`;
+                if (fStatus.value) url += `&status=${fStatus.value}`;
+                if (fCategory.value) url += `&category=${fCategory.value}`;
+
+                const data = await API.get(url);
+                if (!data) return;
+
+                tbody.innerHTML = '';
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center">Nenhuma despesa encontrada</td></tr>';
+                    return;
+                }
+
+                data.forEach(e => {
+                    const statusClass = e.status === 'open' ? 'open' : 'paid';
+                    const statusLabel = e.status === 'open' ? 'Aberto' : 'Pago';
+                    const actBtn = e.status === 'open'
+                        ? `<button class="btn secondary" style="padding:4px 8px; font-size:0.8rem; margin-right:8px;" onclick="window.markPaid(${e.id})">Pagar</button>`
+                        : `<button class="btn secondary" style="padding:4px 8px; font-size:0.8rem; margin-right:8px;" onclick="window.markOpen(${e.id})">Reabrir</button>`;
+
+                    const delBtn = `<button class="btn danger" style="padding:4px 8px; font-size:0.8rem;" onclick="window.delExp(${e.id})">Del</button>`;
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${UI.formatDate(e.expense_date)}</td>
+                            <td>${e.title}</td>
+                            <td>${e.category}</td>
+                            <td style="font-weight:bold">${UI.formatCurrency(e.amount)}</td>
+                            <td><span class="badge ${statusClass}">${statusLabel}</span></td>
+                            <td>${actBtn}${delBtn}</td>
+                        </tr>
+                    `;
+                });
+            };
+
+            window.markPaid = async (id) => {
+                await API.patch(`/expenses/${id}/mark-paid`);
+                loadExpenses();
+            };
+            window.markOpen = async (id) => {
+                await API.patch(`/expenses/${id}/mark-open`);
+                loadExpenses();
+            };
+            window.delExp = async (id) => {
+                if (confirm("Deseja deletar essa despesa?")) {
+                    await API.delete(`/expenses/${id}`);
+                    loadExpenses();
+                }
+            };
+
+            // Modal Logic
+            const modal = document.getElementById('expenseModal');
+            document.getElementById('newExpenseBtn').addEventListener('click', async () => {
+                document.getElementById('expDate').value = today.toISOString().split('T')[0];
+                document.getElementById('expComp').value = currentMonthStr;
+
+                // Load Payment methods
+                const pms = await API.get('/payment-methods');
+                const sel = document.getElementById('expPayMethod');
+                sel.innerHTML = '<option value="">Nenhuma</option>';
+                pms.forEach(p => {
+                    sel.innerHTML += `<option value="${p.id}">${p.name} (${p.type})</option>`;
+                });
+
+                modal.classList.add('active');
+            });
+            document.getElementById('closeModalBtn').addEventListener('click', () => modal.classList.remove('active'));
+
+            document.getElementById('expenseForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = e.target.querySelector('button');
+                btn.disabled = true;
+
+                const payload = {
+                    title: document.getElementById('expTitle').value,
+                    amount: parseFloat(document.getElementById('expAmount').value),
+                    expense_date: document.getElementById('expDate').value,
+                    competence_month: document.getElementById('expComp').value,
+                    category: document.getElementById('expCategory').value,
+                    person: document.getElementById('expPerson').value,
+                    installments_total: parseInt(document.getElementById('expInstallments').value),
+                    payment_method_id: document.getElementById('expPayMethod').value ? parseInt(document.getElementById('expPayMethod').value) : null
+                };
+
+                const res = await API.post('/expenses', payload);
+                if (res) {
+                    UI.notify('Despesa(s) salva(s) com sucesso!');
+                    modal.classList.remove('active');
+                    e.target.reset();
+                    loadExpenses();
+                }
+                btn.disabled = false;
+            });
+
+            monthSelector.addEventListener('change', loadExpenses);
+            fStatus.addEventListener('change', loadExpenses);
+            fCategory.addEventListener('change', loadExpenses);
+
+            await loadExpenses();
+        });
+    </script>
+</body>
+
+</html>

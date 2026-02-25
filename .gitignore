@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.env
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+financas.db
+backend/financas.db
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# IDE and Editor
+.vscode/
+.idea/
+
+# Agent/AI generated
+.agent/
+.agents/
+_agents/
+_agent/
+.gemini/

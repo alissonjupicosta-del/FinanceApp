@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Finance App</title>
+    <link rel="stylesheet" href="assets/css/styles.css">
+    <style>
+        .stat-card {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .stat-title {
+            font-size: 0.9rem;
+            color: #8b949e;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        .income {
+            color: var(--success-color);
+        }
+
+        .expense {
+            color: var(--danger-color);
+        }
+
+        .balance.positive {
+            color: var(--success-color);
+        }
+
+        .balance.negative {
+            color: var(--danger-color);
+        }
+
+        .bar-chart {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .bar-item {
+            display: flex;
+            align-items: center;
+        }
+
+        .bar-label {
+            width: 120px;
+            font-size: 0.9rem;
+        }
+
+        .bar-track {
+            flex: 1;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            overflow: hidden;
+            margin-right: 16px;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: var(--primary-color);
+            border-radius: 6px;
+            width: 0%;
+            transition: width 1s ease-out;
+        }
+
+        .bar-value {
+            width: 100px;
+            text-align: right;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="notificationArea"></div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-logo">FinanceApp</div>
+            <a href="dashboard.html" class="nav-link active">Dashboard</a>
+            <a href="expenses.html" class="nav-link">Despesas</a>
+            <a href="profile.html" class="nav-link">Perfil & Contas</a>
+            <div style="flex:1"></div>
+            <a href="#" class="nav-link" id="logoutBtn" style="color: var(--danger-color)">Sair</a>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="header">
+                <div>
+                    <h1>Visão Geral</h1>
+                    <p>Como estão as contas neste mês?</p>
+                </div>
+                <div>
+                    <input type="month" id="monthSelector" class="input-group" style="margin:0">
+                </div>
+            </div>
+
+            <!-- Resumo Cards -->
+            <div class="grid-3">
+                <div class="glass-card stat-card">
+                    <span class="stat-title">Receitas do Mês</span>
+                    <span class="stat-value income" id="incomeValue">R$ 0,00</span>
+                </div>
+                <div class="glass-card stat-card">
+                    <span class="stat-title">Despesas do Mês</span>
+                    <span class="stat-value expense" id="expenseValue" style="cursor:help"
+                        title="Pagos: R$ 0,00 | Abertos: R$ 0,00">R$ 0,00</span>
+                    <div style="font-size: 0.8rem; color:#8b949e" id="expenseDetail">Pagas: R$ 0 | Abertas: R$ 0</div>
+                </div>
+                <div class="glass-card stat-card">
+                    <span class="stat-title">Saldo Livre</span>
+                    <span class="stat-value balance" id="balanceValue">R$ 0,00</span>
+                </div>
+            </div>
+
+            <div class="grid-3">
+                <div class="glass-card" style="grid-column: span 2;">
+                    <h3>Despesas por Categoria</h3>
+                    <div class="bar-chart" id="categoryChart">
+                        <!-- Bars Injected Via JS -->
+                    </div>
+                </div>
+                <div class="glass-card" id="coupleCard" style="display:none">
+                    <h3>Comparativo Casal (Gastos)</h3>
+                    <div class="bar-chart" id="personChart">
+                        <!-- Bars Injected Via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!Auth.isAuthenticated()) window.location.href = 'index.html';
+            document.getElementById('logoutBtn').addEventListener('click', () => Auth.logout());
+
+            const today = new Date();
+            const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+            const monthSelector = document.getElementById('monthSelector');
+            monthSelector.value = currentMonth;
+
+            const loadDashboard = async (month) => {
+                const data = await API.get(`/dashboard?month=${month}`);
+                if (!data) return;
+
+                document.getElementById('incomeValue').innerText = UI.formatCurrency(data.total_income);
+                document.getElementById('expenseValue').innerText = UI.formatCurrency(data.total_expense);
+                document.getElementById('expenseDetail').innerText = `Pagas: ${UI.formatCurrency(data.paid_expenses)} | Abertas: ${UI.formatCurrency(data.open_expenses)}`;
+
+                const balanceEl = document.getElementById('balanceValue');
+                balanceEl.innerText = UI.formatCurrency(data.balance);
+                balanceEl.className = `stat-value balance ${data.balance >= 0 ? 'positive' : 'negative'}`;
+
+                // Categories
+                const catChart = document.getElementById('categoryChart');
+                catChart.innerHTML = '';
+                const maxCatValue = Math.max(...Object.values(data.expenses_by_category), 1);
+
+                for (const [cat, val] of Object.entries(data.expenses_by_category).sort((a, b) => b[1] - a[1])) {
+                    if (val === 0) continue;
+                    const percent = (val / maxCatValue) * 100;
+                    catChart.innerHTML += `
+                        <div class="bar-item">
+                            <div class="bar-label">${cat}</div>
+                            <div class="bar-track"><div class="bar-fill" style="width: ${percent}%"></div></div>
+                            <div class="bar-value">${UI.formatCurrency(val)}</div>
+                        </div>`;
+                }
+
+                if (data.profile_mode === 'casal') {
+                    document.getElementById('coupleCard').style.display = 'block';
+                    const personChart = document.getElementById('personChart');
+                    personChart.innerHTML = '';
+                    const maxPerson = Math.max(data.expenses_by_person['A'], data.expenses_by_person['B'], 1);
+
+                    ['A', 'B'].forEach(p => {
+                        const val = data.expenses_by_person[p] || 0;
+                        const pct = (val / maxPerson) * 100;
+                        personChart.innerHTML += `
+                            <div class="bar-item">
+                                <div class="bar-label">Pessoa ${p}</div>
+                                <div class="bar-track"><div class="bar-fill" style="background:var(--danger-color); width: ${pct}%"></div></div>
+                                <div class="bar-value">${UI.formatCurrency(val)}</div>
+                            </div>`;
+                    });
+                } else {
+                    document.getElementById('coupleCard').style.display = 'none';
+                }
+            };
+
+            await loadDashboard(currentMonth);
+
+            monthSelector.addEventListener('change', (e) => {
+                if (e.target.value) loadDashboard(e.target.value);
+            });
+        });
+    </script>
+</body>
+
+</html>

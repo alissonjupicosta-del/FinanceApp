@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Finance App - Controle Pessoal</title>
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+    <div id="notificationArea"></div>
+    
+    <div class="auth-container">
+        <div class="glass-card auth-box">
+            <div class="auth-header">
+                <h2>Finance App</h2>
+                <p>Acesse seu painel financeiro</p>
+            </div>
+            
+            <form id="loginForm">
+                <div class="input-group">
+                    <label>E-mail</label>
+                    <input type="email" id="email" required placeholder="seu@email.com">
+                </div>
+                <div class="input-group">
+                    <label>Senha</label>
+                    <input type="password" id="password" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn" style="margin-top: 10px;">Entrar</button>
+            </form>
+            
+            <p style="text-align: center; margin-top: 24px; font-size: 0.85rem;">
+                Não tem conta? <a href="#" id="showRegister" style="color: var(--primary-color);">Crie uma.</a>
+            </p>
+            
+            <form id="registerForm" style="display: none; margin-top: -140px; background: var(--surface-color); position:relative; z-index: 10;">
+                <div class="input-group">
+                    <label>Nome</label>
+                    <input type="text" id="regName" required placeholder="Seu nome">
+                </div>
+                <div class="input-group">
+                    <label>E-mail</label>
+                    <input type="email" id="regEmail" required placeholder="seu@email.com">
+                </div>
+                <div class="input-group">
+                    <label>Senha</label>
+                    <input type="password" id="regPassword" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn" style="margin-top: 10px;">Registrar</button>
+                <p style="text-align: center; margin-top: 24px; font-size: 0.85rem;">
+                    Já tem conta? <a href="#" id="showLogin" style="color: var(--primary-color);">Faça login.</a>
+                </p>
+            </form>
+        </div>
+    </div>
+
+    <script src="assets/js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (Auth.isAuthenticated()) {
+                window.location.href = 'dashboard.html';
+            }
+
+            const loginForm = document.getElementById('loginForm');
+            const registerForm = document.getElementById('registerForm');
+            const showRegisterBtn = document.getElementById('showRegister');
+            const showLoginBtn = document.getElementById('showLogin');
+
+            showRegisterBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                loginForm.style.display = 'none';
+                showRegisterBtn.parentElement.style.display = 'none';
+                registerForm.style.display = 'block';
+            });
+
+            showLoginBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                registerForm.style.display = 'none';
+                loginForm.style.display = 'block';
+                showRegisterBtn.parentElement.style.display = 'block';
+            });
+
+            loginForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('email').value;
+                const password = document.getElementById('password').value;
+                const ok = await Auth.login(email, password);
+                if (ok) window.location.href = 'dashboard.html';
+            });
+
+            registerForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const name = document.getElementById('regName').value;
+                const email = document.getElementById('regEmail').value;
+                const password = document.getElementById('regPassword').value;
+                const user = await API.post('/auth/register', { name, email, password });
+                if (user) {
+                    UI.notify('Conta criada com sucesso! Faça login.', 'success');
+                    showLoginBtn.click();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
