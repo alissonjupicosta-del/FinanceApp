@@ -2,8 +2,25 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.database import engine, Base
 
-# Cria as tabelas no banco de dados se elas não existirem
-Base.metadata.create_all(bind=engine)
+import logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Importa todos os models para que o SQLAlchemy os reconheça
+from app.models.user import User
+from app.models.profile import Profile
+from app.models.salary import Salary
+from app.models.payment_method import PaymentMethod
+from app.models.expense import Expense
+
+# Cria as tabelas no banco de dados
+try:
+    Base.metadata.create_all(bind=engine)
+    logger.info("Tabelas verificadas/criadas com sucesso no banco de dados.")
+except Exception as e:
+    logger.error(f"Erro ao conectar ou criar tabelas no banco de dados: {e}")
+    logger.error("VERIFIQUE SE A SUA SENHA FOI DIGITADA CORRETAMENTE NO RENDER (SEM OS COLCHETES [])")
+    # Não vamos dar raise para não crashar o Docker instantaneamente, permitindo ver os logs
 
 app = FastAPI(
     title="Controle Financeiro Pessoal API",
